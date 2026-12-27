@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Βρες τον τόνο</title>
+<meta name="description" content="Ακούει ένα τραγούδι και προτείνει τον τόνο του. Από μικρόφωνο ή αρχείο ήχου, μέσα στον browser.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--top:light-dark(#f5b800,#2a2412);--top-ink:light-dark(#1c1a17,#ffe08a);--bg:light-dark(#fff,#171613);--ink:light-dark(#1c1a17,#f3f0e8);--mu:light-dark(#5c574d,#b3ac9d);--ln:light-dark(#ddd8cb,#3b382f);--btn:light-dark(#1c1a17,#f5b800);--btn-ink:light-dark(#fff,#1c1a17);--bad:light-dark(#a32a18,#ff9d88)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.in{max-width:640px;margin:auto;padding:0 18px}
+header{background:var(--top);color:var(--top-ink);padding:26px 0 0}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 2px;display:flex;gap:12px;align-items:center}h1 img{width:40px;height:40px}
+header p{margin:0 0 18px}
+#now{display:flex;align-items:baseline;gap:18px;height:84px;overflow:hidden}#chord{font-size:4.2rem;line-height:84px;font-weight:800;min-width:2.3em}#trail{font-size:1.2rem;font-weight:600;white-space:nowrap;opacity:.75}
+#notes{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:150px;align-items:end;text-align:center;font-size:.85rem;font-weight:600}
+#notes div{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+#notes i{display:block;background:var(--top-ink);height:3px;border-radius:3px 3px 0 0;transition:height .25s}
+#notes b{padding:4px 0 6px;font-weight:600}
+button,.btn{font:inherit;font-weight:600;min-height:48px;padding:10px 20px;border-radius:10px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+button.on{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 10px}#file{position:absolute;opacity:0;width:1px;height:1px}
+#mic{flex:1 1 100%;min-height:60px;font-size:1.15rem}.row .alt{flex:1 1 200px}
+#msg{min-height:3em;color:var(--mu);margin:0}#msg.bad{color:var(--bad)}
+#key{font-size:clamp(4.5rem,24vw,7.5rem);line-height:1;font-weight:800;letter-spacing:-.03em}
+#name{font-size:1.35rem;font-weight:600;margin:4px 0}#sure.lo{color:var(--bad)}#sure,#mode,#tune{margin:2px 0}
+#mode{font-weight:600}#tune{margin-top:16px}h2{font-size:1rem;margin:24px 0 8px}
+#second{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#chords{display:flex;flex-wrap:wrap;gap:6px}#chords span{border:1px solid var(--ln);border-radius:6px;padding:3px 10px;font-weight:600}
+footer{color:var(--mu);font-size:.9rem;border-top:1px solid var(--ln);margin-top:36px;padding:16px 0 40px}footer p{margin:0 0 8px}
+@media(prefers-reduced-motion:reduce){#notes i{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1><img src="icon.svg" alt="">Βρες τον τόνο</h1>
+  <p>Ακούει ένα τραγούδι, δείχνει τη συγχορδία που παίζει και προτείνει τον τόνο.</p>
+  <div id="now" hidden><strong id="chord">–</strong><span id="trail"></span></div>
+  <div id="notes" aria-hidden="true"></div>
+</div></header>
+<main class="in">
+  <div class="row">
+    <button id="mic" class="main">Άκου</button>
+    <button id="tab" class="alt" hidden>Ήχος από καρτέλα</button>
+    <label class="btn alt">Αρχείο ήχου<input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac"></label>
+  </div>
+  <p id="msg" role="status">Παίξε το τραγούδι κοντά στο μικρόφωνο και πάτα «Άκου».</p>
+  <section id="out" hidden aria-live="polite">
+    <div id="key"></div>
+    <div id="name"></div>
+    <p id="mode"></p>
+    <p id="sure"></p>
+    <div class="row"><button id="play">▶ Άκου τη συγχορδία</button></div>
+    <div id="altbox"><h2>Αν δεν ταιριάζει, δοκίμασε</h2><div id="second"></div></div>
+    <h2>Συγχορδίες που ακούστηκαν περισσότερο</h2><div id="chords"></div>
+    <p id="tune"></p>
+  </section>
+  <footer>
+    <p>Ο τόνος και οι συγχορδίες είναι εκτίμηση, όχι βεβαιότητα. Η συγχορδία φαίνεται με μικρή καθυστέρηση. Ο σωστός τόνος είναι εκεί όπου το τραγούδι ησυχάζει στο τέλος.</p>
+    <p>Ο ήχος αναλύεται στη συσκευή σου. Δεν ανεβαίνει και δεν αποθηκεύεται πουθενά.</p>
+    <p>© 2026 chalkia</p>
+  </footer>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
