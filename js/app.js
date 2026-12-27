@@ -1,4 +1,4 @@
-import { analyze, newState, pushAudio, conclude, recentNotes, liveChord } from './key-audio.js';
+import { analyze, newState, pushAudio, conclude, recentNotes, liveChord, newChordLog } from './key-audio.js';
 
 const $ = id => document.getElementById(id);
 const RATE = 22050, SECONDS = 60, FIRST = 8, EVERY = 3;
@@ -49,24 +49,27 @@ function show(r) {
     const b = document.createElement('button'); b.textContent = `▶ ${symbol(second)}`; b.onclick = () => playChord(second);
     const s = document.createElement('span'); s.textContent = greek(second); $('second').replaceChildren(b, s);
   }
-  const sum = {}; for (const c of r.chords) sum[c.sym] = (sum[c.sym] || 0) + c.sec;
-  $('chords').replaceChildren(...Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c]) => { const s = document.createElement('span'); s.textContent = chordName(c, best); return s; }));
   $('tune').hidden = Math.abs(r.cents) < 12;
   $('tune').textContent = `Η ηχογράφηση είναι περίπου ${Math.abs(r.cents)} σεντς πιο ${r.cents > 0 ? 'ψηλά' : 'χαμηλά'} από το κανονικό κούρδισμα.`;
   drawNotes(r.chroma);
 }
 
-/* Ζωντανή συγχορδία: μεγάλη η τωρινή, δίπλα οι προηγούμενες */
-const past = []; let current = null;
+/* Συγχορδίες: η τωρινή μεγάλη, και λίστα με τις τελευταίες ή όλες */
+let log = newChordLog(), current = null, view = 'last', drawn = '';
+try { if (localStorage.getItem('findtone-view') === 'all') view = 'all'; } catch {}
 const liveName = sym => shown ? chordName(sym, shown.best) : sym.replace('A#', 'B♭').replace('D#', 'E♭');
-function showChord(sym) {
-  if (sym === current) return;
-  if (current) { if (past[past.length - 1] !== current) past.push(current); if (past.length > 4) past.shift(); }
-  current = sym;
-  $('chord').textContent = sym ? liveName(sym) : '–';
-  $('trail').textContent = past.filter((c, i) => !(i === past.length - 1 && c === sym)).map(liveName).reverse().join('  ');
+function drawChords() {
+  $('viewLast').setAttribute('aria-pressed', view === 'last'); $('viewAll').setAttribute('aria-pressed', view === 'all');
+  const list = view === 'all' ? log.all() : log.last(8), names = list.map(liveName);
+  const on = !live || !current ? -1 : list.lastIndexOf(current), key = view + on + names.join();
+  if (key === drawn) return; drawn = key;
+  $('chords').replaceChildren(...names.map((n, i) => { const s = document.createElement('span'); s.textContent = n; if (i === on) s.className = 'now'; return s; }));
 }
-function resetChord(on) { past.length = 0; current = null; $('chord').textContent = '–'; $('trail').textContent = ''; $('now').hidden = !on; }
+function showChord(sym, sec) {
+  log.add(sym, sec); current = sym; $('chord').textContent = sym ? liveName(sym) : '–'; drawChords();
+}
+function resetChords() { log = newChordLog(); current = null; $('chord').textContent = '–'; $('heard').hidden = false; drawChords(); }
+function setView(v) { view = v; try { localStorage.setItem('findtone-view', v); } catch {} drawChords(); }
 
 /* ── Ήχος ── */
 function audio() { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; }
@@ -107,17 +110,17 @@ function listen(stream, id) {
   const me = live = { id, stop(text) {
     node.onaudioprocess = null; node.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
     if (live === me) live = null;
-    $(id).textContent = LABEL[id]; $(id).classList.remove('on'); resetChord(false); if (text) say(text);
+    $(id).textContent = LABEL[id]; $(id).classList.remove('on'); $('now').hidden = true; current = null; drawChords(); if (text) say(text);
   } };
   stream.getTracks().forEach(t => t.addEventListener('ended', () => { if (live === me) me.stop('Ο ήχος σταμάτησε.'); }));
-  shown = null; $('out').hidden = true; $(id).textContent = 'Σταμάτα'; $(id).classList.add('on'); resetChord(true); say('Ακούω… Ο τόνος θέλει περίπου 10 δευτερόλεπτα.');
+  shown = null; $('out').hidden = true; $(id).textContent = 'Σταμάτα'; $(id).classList.add('on'); resetChords(); $('now').hidden = false; say('Ακούω… Ο τόνος θέλει περίπου 10 δευτερόλεπτα.');
   node.onaudioprocess = e => {
     const d = e.inputBuffer.getChannelData(0), part = []; let i = phase;
     for (; i < d.length; i += step) part.push(d[i]); phase = i - d.length;
     const joined = new Float32Array(buf.length + part.length); joined.set(buf); joined.set(part, buf.length); buf = joined; secs += part.length / rate;
     let fresh = false;
     while (buf.length >= 8192) { pushAudio(state, buf.subarray(0, 8192), rate); buf = buf.slice(4096); fresh = true; }
-    if (fresh) showChord(liveChord(state, shown).sym);
+    if (fresh) showChord(liveChord(state, shown).sym, part.length / rate);
     if (secs >= next) {
       next += EVERY; const r = conclude(state, rate, false);
       if (r) show(r); else say('Δεν ακούω αρκετή μουσική. Δυνάμωσε ή πλησίασε.');
@@ -127,13 +130,13 @@ function listen(stream, id) {
   };
 }
 async function fromFile(file) {
-  live?.stop(); say(`Αναλύω: ${file.name}`); $('out').hidden = true; await new Promise(r => setTimeout(r, 40));
+  live?.stop(); say(`Αναλύω: ${file.name}`); $('out').hidden = $('heard').hidden = true; await new Promise(r => setTimeout(r, 40));
   try {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const b = await new Off(1, 1, RATE).decodeAudioData(await file.arrayBuffer()), x = new Float32Array(b.length);
     for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / b.numberOfChannels; }
     const r = analyze(x, b.sampleRate, true);
-    if (r) { show(r); say(file.name); } else say('Δεν βρήκα αρκετή μουσική σε αυτό το αρχείο.', true);
+    if (r) { show(r); resetChords(); for (const c of r.chords) log.add(c.sym, c.sec); drawChords(); say(file.name); } else say('Δεν βρήκα αρκετή μουσική σε αυτό το αρχείο.', true);
   } catch (e) { console.warn(e); say('Ο browser δεν μπορεί να διαβάσει αυτό το αρχείο. Δοκίμασε mp3, wav ή m4a.', true); }
 }
 
@@ -141,5 +144,6 @@ async function fromFile(file) {
 $('mic').onclick = () => live?.id === 'mic' ? live.stop('Σταμάτησα.') : fromMic();
 $('tab').onclick = () => live?.id === 'tab' ? live.stop('Σταμάτησα.') : fromTab();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) fromFile(f); };
+$('viewLast').onclick = () => setView('last'); $('viewAll').onclick = () => setView('all');
 $('play').onclick = () => { if (shown) playChord(shown.best); };
 $('tab').hidden = !navigator.mediaDevices?.getDisplayMedia || /Android|iPhone|iPad/i.test(navigator.userAgent);

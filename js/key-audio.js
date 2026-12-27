@@ -165,3 +165,30 @@ export function liveChord(state, known = null) {
   return { sym: L.sym };
 }
 export const LIVE = { keep: .7, lead: .02, min: .35 };
+
+/**
+ * Ημερολόγιο συγχορδιών: τι ακούστηκε, με τη σειρά και συνολικά.
+ * add(sym, sec): η συγχορδία sym (ή null) κράτησε άλλα sec δευτερόλεπτα.
+ */
+export function newChordLog() {
+  const segs = [];
+  const solid = () => {                       // χωρίς στιγμιαία λάθη, ενωμένες οι ίδιες στη σειρά
+    const out = [];
+    segs.forEach((g, i) => {
+      if (!g.sym || (g.sec < .5 && i < segs.length - 1)) return;
+      const l = out[out.length - 1]; if (l && l.sym === g.sym) l.sec += g.sec; else out.push({ ...g });
+    });
+    return out;
+  };
+  return {
+    add(sym, sec) { const l = segs[segs.length - 1]; if (l && l.sym === sym) l.sec += sec; else segs.push({ sym, sec }); },
+    /** Οι τελευταίες n, από την παλιότερη στην πιο πρόσφατη */
+    last(n = 8) { return solid().slice(-n).map(g => g.sym); },
+    /** Κάθε συγχορδία μία φορά, με τη σειρά που πρωτοακούστηκε */
+    all() {
+      const sum = new Map(), now = segs.length ? segs[segs.length - 1].sym : null;
+      for (const g of solid()) sum.set(g.sym, (sum.get(g.sym) || 0) + g.sec);
+      return [...sum].filter(([c, t]) => t >= 1 || c === now).map(([c]) => c);
+    }
+  };
+}

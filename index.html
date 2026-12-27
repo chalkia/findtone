@@ -15,7 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 header{background:var(--top);color:var(--top-ink);padding:26px 0 0}
 h1{font-size:1.5rem;line-height:1.2;margin:0 0 2px;display:flex;gap:12px;align-items:center}h1 img{width:40px;height:40px}
 header p{margin:0 0 18px}
-#now{display:flex;align-items:baseline;gap:18px;height:84px;overflow:hidden}#chord{font-size:4.2rem;line-height:84px;font-weight:800;min-width:2.3em}#trail{font-size:1.2rem;font-weight:600;white-space:nowrap;opacity:.75}
+#now{display:flex;align-items:baseline;gap:18px;height:84px;overflow:hidden}#chord{font-size:4.2rem;line-height:84px;font-weight:800;min-width:2.3em}.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:20px 0 10px}.head h2{margin:0}.pick{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}.pick button{border:0;border-radius:0;min-height:44px;padding:6px 16px}.pick [aria-pressed=true]{background:var(--ink);color:var(--bg)}.pick button:focus-visible{outline-offset:-5px}
 #notes{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:150px;align-items:end;text-align:center;font-size:.85rem;font-weight:600}
 #notes div{display:flex;flex-direction:column;justify-content:flex-end;height:100%}
 #notes i{display:block;background:var(--top-ink);height:3px;border-radius:3px 3px 0 0;transition:height .25s}
@@ -31,7 +31,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offs
 #name{font-size:1.35rem;font-weight:600;margin:4px 0}#sure.lo{color:var(--bad)}#sure,#mode,#tune{margin:2px 0}
 #mode{font-weight:600}#tune{margin-top:16px}h2{font-size:1rem;margin:24px 0 8px}
 #second{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#chords{display:flex;flex-wrap:wrap;gap:6px}#chords span{border:1px solid var(--ln);border-radius:6px;padding:3px 10px;font-weight:600}
+#chords{display:flex;flex-wrap:wrap;gap:6px}#chords{min-height:44px}#chords span{border:2px solid var(--ln);border-radius:8px;padding:5px 12px;font-weight:700;font-size:1.15rem}#chords .now{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
 footer{color:var(--mu);font-size:.9rem;border-top:1px solid var(--ln);margin-top:36px;padding:16px 0 40px}footer p{margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){#notes i{transition:none}}
 </style>
@@ -40,7 +40,7 @@ footer{color:var(--mu);font-size:.9rem;border-top:1px solid var(--ln);margin-top
 <header><div class="in">
   <h1><img src="icon.svg" alt="">Βρες τον τόνο</h1>
   <p>Ακούει ένα τραγούδι, δείχνει τη συγχορδία που παίζει και προτείνει τον τόνο.</p>
-  <div id="now" hidden><strong id="chord">–</strong><span id="trail"></span></div>
+  <div id="now" hidden><strong id="chord">–</strong></div>
   <div id="notes" aria-hidden="true"></div>
 </div></header>
 <main class="in">
@@ -50,6 +50,10 @@ footer{color:var(--mu);font-size:.9rem;border-top:1px solid var(--ln);margin-top
     <label class="btn alt">Αρχείο ήχου<input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac"></label>
   </div>
   <p id="msg" role="status">Παίξε το τραγούδι κοντά στο μικρόφωνο και πάτα «Άκου».</p>
+  <section id="heard" hidden>
+    <div class="head"><h2>Συγχορδίες</h2><div class="pick" role="group" aria-label="Ποιες συγχορδίες φαίνονται"><button id="viewLast" aria-pressed="true">Τελευταίες</button><button id="viewAll" aria-pressed="false">Όλες</button></div></div>
+    <div id="chords"></div>
+  </section>
   <section id="out" hidden aria-live="polite">
     <div id="key"></div>
     <div id="name"></div>
@@ -57,7 +61,6 @@ footer{color:var(--mu);font-size:.9rem;border-top:1px solid var(--ln);margin-top
     <p id="sure"></p>
     <div class="row"><button id="play">▶ Άκου τη συγχορδία</button></div>
     <div id="altbox"><h2>Αν δεν ταιριάζει, δοκίμασε</h2><div id="second"></div></div>
-    <h2>Συγχορδίες που ακούστηκαν περισσότερο</h2><div id="chords"></div>
     <p id="tune"></p>
   </section>
   <footer>
